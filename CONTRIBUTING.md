@@ -20,4 +20,6 @@ npm run lint
 npm run build
 ```
 
+The API test client uses disposable SQLite storage and disables automatic demo seeding. Tests for the seed script use their own temporary databases. You do not need to reset your development database to run the suite.
+
 For a calculation or import fix, add a test with synthetic inputs and explicit expected amounts or row counts. Describe the behavior you changed and list what you verified in the PR. If you only ran an API test, say so rather than marking the browser workflow tested.
