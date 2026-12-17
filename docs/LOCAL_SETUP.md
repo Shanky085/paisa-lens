@@ -142,7 +142,28 @@ The current prototype is a shared single-workspace app with no authentication or
 
 ## Try the synthetic CSV
 
-Use a fresh local or disposable demo database. Skip the optional seed step if you want to reproduce the exact counts below. Do not use real financial data.
+Use a fresh disposable database to reproduce the counts below without changing your usual local database. Stop any backend already using port 8000. From the `backend` directory, start a new instance using one of these examples. Both disable demo seeding for this run.
+
+**PowerShell:**
+
+~~~powershell
+$demoDir = Join-Path ([System.IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $demoDir | Out-Null
+$demoDb = (Join-Path $demoDir "demo.db").Replace("\", "/")
+$env:DATABASE_URL = "sqlite:///$demoDb"
+$env:SEED_DEMO_DATA = "false"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+~~~
+
+**macOS / Linux:**
+
+~~~bash
+demo_dir=$(mktemp -d)
+DATABASE_URL="sqlite:///$demo_dir/demo.db" SEED_DEMO_DATA=false \
+  .venv/bin/python -m uvicorn app.main:app --port 8000
+~~~
+
+Keep that server running while you try the sample. When finished, stop the server, close that shell to clear environment overrides, and delete the newly created temporary directory if you no longer need the demo. Do not import real financial data.
 
 1. Open [Import](http://localhost:3000/import) and download the [synthetic CSV](http://localhost:3000/samples/sample-student-statement.csv). Upload that file in the importer.
 2. Check the six preview rows. Leave the ₹2,500 self-transfer unchecked and choose **Import 5 selected**.
