@@ -15,6 +15,7 @@ Run these from the respective folders after installing dependencies. On Windows,
 .venv/bin/python -m pytest -q
 
 # From frontend/
+npm test
 npm run typecheck
 npm run lint
 npm run build

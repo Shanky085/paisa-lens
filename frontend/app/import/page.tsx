@@ -12,6 +12,7 @@ import {
   type TransactionCreate,
   type TransactionImportResult,
 } from "@/lib/api";
+import { parseAmount } from "@/lib/csv-amount";
 
 type CsvRecord = { line: number; cells: string[] };
 type CsvMapping = {
@@ -165,21 +166,6 @@ function parseDateValue(raw: string): string | null {
   ].join("-");
 }
 
-function parseAmount(raw: string): number | null {
-  const value = raw.trim();
-  if (!value) return null;
-  const parenthesized = /^\(.*\)$/.test(value);
-  const normalized = value
-    .replace(/₹|INR|Rs\.?/gi, "")
-    .replace(/,/g, "")
-    .replace(/\s/g, "")
-    .replace(/(?:DR|CR|DEBIT|CREDIT)\.?$/i, "")
-    .replace(/[()]/g, "");
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) return null;
-  return parenthesized ? -Math.abs(parsed) : parsed;
-}
-
 function parseKind(raw: string): "income" | "expense" | null {
   const value = raw.trim().toLowerCase();
   if (/^(income|credit|cr|deposit|received|inflow|refund)$/.test(value)) return "income";
@@ -228,7 +214,7 @@ function buildPreview(
       const debitPresent = debitRaw !== "";
       const creditPresent = creditRaw !== "";
       if ((debitPresent && debit === null) || (creditPresent && credit === null)) {
-        return { line: record.line, transaction: null, error: "Debit or credit amount is not numeric.", suspectedTransfer: false, duplicateInFile: false };
+        return { line: record.line, transaction: null, error: "Debit or credit is not a valid INR amount. Check the commas and use at most two decimal places.", suspectedTransfer: false, duplicateInFile: false };
       }
       if (debit !== null && debit !== 0 && credit !== null && credit !== 0) {
         return { line: record.line, transaction: null, error: "Both debit and credit contain values; check the column mapping.", suspectedTransfer: false, duplicateInFile: false };
@@ -242,6 +228,9 @@ function buildPreview(
       }
     } else {
       const parsed = parseAmount(value("amount"));
+      if (value("amount") && parsed === null) {
+        return { line: record.line, transaction: null, error: "Enter a valid INR amount with at most two decimal places.", suspectedTransfer: false, duplicateInFile: false };
+      }
       if (parsed !== null) {
         amount = Math.abs(parsed);
         const explicitKind = value("kind") ? parseKind(value("kind")) : amountSuffixKind(value("amount"));
