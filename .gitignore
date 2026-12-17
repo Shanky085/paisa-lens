@@ -5,12 +5,15 @@
 *.pem
 node_modules/
 .next/
+frontend/next-env.d.ts
+*.tsbuildinfo
 out/
 dist/
 coverage/
 .venv/
 venv/
 __pycache__/
+*.egg-info/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/

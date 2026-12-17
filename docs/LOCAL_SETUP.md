@@ -27,7 +27,7 @@ npm --version
 py --version
 ~~~
 
-Node should report v24.x or v26.x; Python should report 3.12.x (or another supported Python 3.11+ version). The repository defaults to Node 24 through `.nvmrc`; CI checks both Node 24 and 26, using Python 3.12 for the backend.
+Node should report v24.x or v26.x; Python should report 3.12.x (or another supported Python 3.11+ version). The repository defaults to Node 24 through `frontend/.nvmrc`; CI checks both Node 24 and 26, using Python 3.12 for the backend.
 
 ## 2. Get the repository
 

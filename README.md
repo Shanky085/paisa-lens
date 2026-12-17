@@ -141,5 +141,9 @@ The current starter is a single-workspace prototype without authentication. Do n
 
 PaisaLens is an educational budgeting and decision-support tool, not a bank, investment adviser, tax adviser or credit provider.
 
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for checks and safe bug reports using synthetic data.
+
 ## License
 MIT. See [LICENSE](LICENSE).
