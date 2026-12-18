@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
   Activity, ArrowLeft, ArrowRight, CheckCircle2, CircleAlert,
@@ -302,6 +302,7 @@ export default function ImportPage() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
+  const latestFileRead = useRef(0);
 
   const previewRows = useMemo(
     () => buildPreview(records, mapping, positiveAmountKind),
@@ -325,8 +326,12 @@ export default function ImportPage() {
     (mapping.amount === "" || mapping.debit === "" && mapping.credit === "");
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = "";
+    // A newer pick (even a rejected file) supersedes any pending read.
+    const read = ++latestFileRead.current;
     setFileError("");
     setError("");
     setNotice("");
@@ -343,7 +348,9 @@ export default function ImportPage() {
     }
 
     try {
-      const parsed = parseCsv(await file.text());
+      const contents = await file.text();
+      if (read !== latestFileRead.current) return;
+      const parsed = parseCsv(contents);
       if (parsed.length < 2) throw new Error("The CSV needs a header row and at least one transaction row.");
       const nextHeaders = parsed[0].map((item, index) => item.trim() || "Column " + (index + 1));
       const dataRows = parsed.slice(1);
@@ -353,12 +360,12 @@ export default function ImportPage() {
       setRecords(dataRows.map((cells, index) => ({ line: index + 2, cells })));
       setMapping(detectMapping(nextHeaders));
     } catch (err) {
+      if (read !== latestFileRead.current) return;
       setFileError(err instanceof Error ? err.message : "Could not read this CSV file.");
       setFileName("");
       setHeaders([]);
       setRecords([]);
     }
-    event.target.value = "";
   }
 
   function updateMapping(field: FieldKey, value: string) {
@@ -421,6 +428,7 @@ export default function ImportPage() {
   }
 
   function clearFile() {
+    latestFileRead.current++;
     setFileName("");
     setHeaders([]);
     setRecords([]);
