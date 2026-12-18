@@ -1,5 +1,4 @@
 """Create deterministic, clearly synthetic student-finance records for local demos."""
-from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 
@@ -63,7 +62,7 @@ def seed_demo_data() -> None:
                 amount=Decimal("3000.00"),
                 kind="income",
                 category="Stipend",
-                transaction_date=first_day.replace(day=min(5, monthrange(today.year, today.month)[1])),
+                transaction_date=first_day.replace(day=min(5, today.day)),
                 note="Synthetic demo transaction",
             ),
         ]

@@ -1,15 +1,15 @@
 # PaisaLens
 
-> Understand your spending. Predict your balance. Make smarter money decisions.
+> Review spending, track a monthly budget, and import CSV statements.
 
-PaisaLens is an AI-powered personal finance intelligence platform designed for Indian students and young adults. It turns everyday transaction data into clear, practical financial decisions.
+PaisaLens is a local-first budgeting prototype for Indian students and young adults. It provides an INR dashboard, a transaction ledger, and a CSV importer with a preview before saving.
 
 **Core questions**
 1. What happened to my money?
 2. Why did it happen?
 3. What should I do next?
 
-The project is a modular monolith: a Next.js web application backed by a Python FastAPI service. Financial calculations remain deterministic Python logic; AI explains calculated results rather than inventing financial facts.
+The project is a modular monolith: a Next.js web application backed by a Python FastAPI service. Financial calculations use deterministic Python logic. AI explanations and balance forecasting are planned, not implemented.
 
 ## Product principles
 
@@ -140,6 +140,10 @@ Income and expense calculations are performed by the backend. Own-account transf
 The current starter is a single-workspace prototype without authentication. Do not use it to store real financial records until authentication, access controls, backup and deployment security are added.
 
 PaisaLens is an educational budgeting and decision-support tool, not a bank, investment adviser, tax adviser or credit provider.
+
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for checks and safe bug reports using synthetic data.
 
 ## License
 MIT. See [LICENSE](LICENSE).

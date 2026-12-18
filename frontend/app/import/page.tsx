@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
   Activity, ArrowLeft, ArrowRight, CheckCircle2, CircleAlert,
@@ -12,6 +12,7 @@ import {
   type TransactionCreate,
   type TransactionImportResult,
 } from "@/lib/api";
+import { parseAmount } from "@/lib/csv-amount";
 
 type CsvRecord = { line: number; cells: string[] };
 type CsvMapping = {
@@ -165,21 +166,6 @@ function parseDateValue(raw: string): string | null {
   ].join("-");
 }
 
-function parseAmount(raw: string): number | null {
-  const value = raw.trim();
-  if (!value) return null;
-  const parenthesized = /^\(.*\)$/.test(value);
-  const normalized = value
-    .replace(/₹|INR|Rs\.?/gi, "")
-    .replace(/,/g, "")
-    .replace(/\s/g, "")
-    .replace(/(?:DR|CR|DEBIT|CREDIT)\.?$/i, "")
-    .replace(/[()]/g, "");
-  const parsed = Number(normalized);
-  if (!Number.isFinite(parsed)) return null;
-  return parenthesized ? -Math.abs(parsed) : parsed;
-}
-
 function parseKind(raw: string): "income" | "expense" | null {
   const value = raw.trim().toLowerCase();
   if (/^(income|credit|cr|deposit|received|inflow|refund)$/.test(value)) return "income";
@@ -228,7 +214,7 @@ function buildPreview(
       const debitPresent = debitRaw !== "";
       const creditPresent = creditRaw !== "";
       if ((debitPresent && debit === null) || (creditPresent && credit === null)) {
-        return { line: record.line, transaction: null, error: "Debit or credit amount is not numeric.", suspectedTransfer: false, duplicateInFile: false };
+        return { line: record.line, transaction: null, error: "Debit or credit is not a valid INR amount. Check the commas and use at most two decimal places.", suspectedTransfer: false, duplicateInFile: false };
       }
       if (debit !== null && debit !== 0 && credit !== null && credit !== 0) {
         return { line: record.line, transaction: null, error: "Both debit and credit contain values; check the column mapping.", suspectedTransfer: false, duplicateInFile: false };
@@ -242,6 +228,9 @@ function buildPreview(
       }
     } else {
       const parsed = parseAmount(value("amount"));
+      if (value("amount") && parsed === null) {
+        return { line: record.line, transaction: null, error: "Enter a valid INR amount with at most two decimal places.", suspectedTransfer: false, duplicateInFile: false };
+      }
       if (parsed !== null) {
         amount = Math.abs(parsed);
         const explicitKind = value("kind") ? parseKind(value("kind")) : amountSuffixKind(value("amount"));
@@ -313,6 +302,7 @@ export default function ImportPage() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
+  const latestFileRead = useRef(0);
 
   const previewRows = useMemo(
     () => buildPreview(records, mapping, positiveAmountKind),
@@ -336,8 +326,12 @@ export default function ImportPage() {
     (mapping.amount === "" || mapping.debit === "" && mapping.credit === "");
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = "";
+    // A newer pick (even a rejected file) supersedes any pending read.
+    const read = ++latestFileRead.current;
     setFileError("");
     setError("");
     setNotice("");
@@ -354,7 +348,9 @@ export default function ImportPage() {
     }
 
     try {
-      const parsed = parseCsv(await file.text());
+      const contents = await file.text();
+      if (read !== latestFileRead.current) return;
+      const parsed = parseCsv(contents);
       if (parsed.length < 2) throw new Error("The CSV needs a header row and at least one transaction row.");
       const nextHeaders = parsed[0].map((item, index) => item.trim() || "Column " + (index + 1));
       const dataRows = parsed.slice(1);
@@ -364,12 +360,12 @@ export default function ImportPage() {
       setRecords(dataRows.map((cells, index) => ({ line: index + 2, cells })));
       setMapping(detectMapping(nextHeaders));
     } catch (err) {
+      if (read !== latestFileRead.current) return;
       setFileError(err instanceof Error ? err.message : "Could not read this CSV file.");
       setFileName("");
       setHeaders([]);
       setRecords([]);
     }
-    event.target.value = "";
   }
 
   function updateMapping(field: FieldKey, value: string) {
@@ -432,6 +428,7 @@ export default function ImportPage() {
   }
 
   function clearFile() {
+    latestFileRead.current++;
     setFileName("");
     setHeaders([]);
     setRecords([]);
@@ -508,7 +505,7 @@ export default function ImportPage() {
               <b>Choose a bank or UPI statement CSV</b>
               <small>Nothing is uploaded at this stage. The browser reads the file for preview.</small>
               <span className="upload-button"><FileUp size={15} /> Select CSV file</span>
-              <span className="sample-file-link">Or <Link href="/samples/sample-student-statement.csv" download>download a synthetic sample CSV</Link> to try the importer.</span>
+              <span className="sample-file-link">Or <Link href="/samples/sample-student-statement.csv" download>download a synthetic sample CSV</Link> to try the importer. The sample transactions are dated November 2026.</span>
             </label>
           ) : (
             <div className="selected-file">

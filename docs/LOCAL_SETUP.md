@@ -27,7 +27,7 @@ npm --version
 py --version
 ~~~
 
-Node should report v24.x or v26.x; Python should report 3.12.x (or another supported Python 3.11+ version). The repository defaults to Node 24 through `.nvmrc`; CI checks both Node 24 and 26, using Python 3.12 for the backend.
+Node should report v24.x or v26.x; Python should report 3.12.x (or another supported Python 3.11+ version). The repository defaults to Node 24 through `frontend/.nvmrc`; CI checks both Node 24 and 26, using Python 3.12 for the backend.
 
 ## 2. Get the repository
 
@@ -62,7 +62,7 @@ py -3.12 -m venv .venv
 
 This creates an isolated Python environment inside backend/.venv. It avoids modifying the computer's global Python packages and does not require PowerShell virtual-environment activation.
 
-Start the API in this terminal:
+Start the API in this terminal. Skip the seed command if you want to try the synthetic CSV on an empty database:
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m app.seed_demo_data
@@ -97,7 +97,7 @@ If .env.local already exists, do not overwrite it; check that NEXT_PUBLIC_API_UR
 http://localhost:8000/api/v1
 ~~~
 
-Open http://localhost:3000. The overview is at /, the transaction ledger is at /transactions and the CSV importer is at /import. To test the importer without personal data, download the synthetic sample at http://localhost:3000/samples/sample-student-statement.csv.
+Open http://localhost:3000. The overview is at /, the transaction ledger is at /transactions and the CSV importer is at /import. To try an import safely, follow the synthetic CSV walkthrough below.
 
 ## 5. Stop the app
 
@@ -112,7 +112,7 @@ cd backend
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/python -m app.seed_demo_data
+.venv/bin/python -m app.seed_demo_data  # Optional; skip for the synthetic CSV walkthrough
 .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ~~~
 
@@ -139,3 +139,35 @@ npm run dev
 ## Data safety
 
 The current prototype is a shared single-workspace app with no authentication or per-user isolation. Use only synthetic/demo records while developing. Do not load real bank statements or personal financial data into a public deployment.
+
+## Try the synthetic CSV
+
+Use a fresh disposable database to reproduce the counts below without changing your usual local database. Stop any backend already using port 8000. From the `backend` directory, start a new instance using one of these examples. Both disable demo seeding for this run.
+
+**PowerShell:**
+
+~~~powershell
+$demoDir = Join-Path ([System.IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $demoDir | Out-Null
+$demoDb = (Join-Path $demoDir "demo.db").Replace("\", "/")
+$env:DATABASE_URL = "sqlite:///$demoDb"
+$env:SEED_DEMO_DATA = "false"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+~~~
+
+**macOS / Linux:**
+
+~~~bash
+demo_dir=$(mktemp -d)
+DATABASE_URL="sqlite:///$demo_dir/demo.db" SEED_DEMO_DATA=false \
+  .venv/bin/python -m uvicorn app.main:app --port 8000
+~~~
+
+Keep that server running while you try the sample. When finished, stop the server, close that shell to clear environment overrides, and delete the newly created temporary directory if you no longer need the demo. Do not import real financial data.
+
+1. Open [Import](http://localhost:3000/import) and download the [synthetic CSV](http://localhost:3000/samples/sample-student-statement.csv). Upload that file in the importer.
+2. Check the six preview rows. Leave the ₹2,500 self-transfer unchecked and choose **Import 5 selected**.
+3. Open **Transaction history** and set **From** to 1 November 2026 and **To** to 30 November 2026. You should see five saved transactions. The sample uses November dates, so an overview showing a different month will not include them.
+4. Try importing the same five rows again. When the duplicate warning appears, choose **Go back and review**. The ledger should still contain five transactions.
+
+For a local API cross-check, open [November 2026 summary](http://localhost:8000/api/v1/dashboard/summary?year=2026&month=11). The sample produces ₹12,000 income, ₹1,615 expenses and ₹10,385 net cash flow.
